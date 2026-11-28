@@ -100,6 +100,19 @@ class Artifact(EntityTemplate):
         super().revalidate_properties()
         self._validate_required_fields(self.entity_tpl)
 
+    def _create_properties(self):
+        props = super()._create_properties()
+        # a built-in field the template sets (`version: 1.13.1`) that its type also declares as a
+        # property (e.g. unfurl's artifact.AsdfTool) is that property's value unless the template
+        # sets the property itself: otherwise the type's default would win over the template's value
+        explicit = self._properties_tpl or {}
+        for prop in props:
+            if prop.name in SECTIONS[2:-5] and prop.name not in explicit:
+                value = self.entity_tpl.get(prop.name)
+                if value is not None:
+                    prop.value = value
+        return props
+
     def builtin_properties(self):
       return {name: Property(
                         name,
