@@ -19,6 +19,7 @@ class DataType(StatefulEntityType):
     '''TOSCA built-in and user defined complex data type.'''
 
     def __init__(self, datatypename, custom_def=None):
+        self._simple = None
         super(DataType, self).__init__(datatypename,
                                        self.DATATYPE_NETWORK_PREFIX,
                                        custom_def)
@@ -37,5 +38,26 @@ class DataType(StatefulEntityType):
 
     @property
     def value_type(self):
-        '''Return 'type' section in the datatype schema.'''
-        return self.entity_value(self.defs, 'type')
+        '''Return the built-in type of a simple datatype's value, or None for a complex datatype.'''
+        return self._simple_types()[1]
+
+    def simple_types(self):
+        '''Return a simple datatype and the datatypes its value type comes from, nearest first.'''
+        return self._simple_types()[0]
+
+    def _simple_types(self):
+        if self._simple is None:
+            from toscaparser.elements.constraints import Schema
+
+            self._simple = ([], None)
+            types, seen, datatype = [], set(), self
+            while datatype is not None and datatype.type not in seen:
+                seen.add(datatype.type)
+                types.append(datatype)
+                # "type" names the value's type; without one it comes from the parent
+                name = datatype.entity_value(datatype.defs, 'type') or datatype.derived_from(datatype.defs)
+                if name in Schema.PROPERTY_TYPES:
+                    self._simple = (types, name)
+                    break
+                datatype = DataType(name, datatype.custom_def) if name else None
+        return self._simple

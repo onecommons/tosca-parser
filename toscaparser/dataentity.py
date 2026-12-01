@@ -35,6 +35,9 @@ class ValueDataType(object):
     def get_value(self, key, parent=False):
         return self.defs.get(key)
 
+    def simple_types(self):
+        return [self]
+
 class DataEntity(object):
     """A complex data value entity."""
 
@@ -78,9 +81,10 @@ class DataEntity(object):
             self.value = DataEntity.validate_datatype(
                 self.datatype.value_type, self.value, None, self.custom_def, None, None, self
             )
-            schema = Schema(self.property_name, self.datatype.defs)
-            for constraint in schema.constraints:
-                constraint.validate(self.value)
+            for datatype in self.datatype.simple_types():
+                schema = Schema(self.property_name, datatype.defs, self.datatype.value_type)
+                for constraint in schema.constraints:
+                    constraint.validate(self.value)
         # If the datatype has 'properties' definition:
         else:
             if not isinstance(self.value, collections.abc.Mapping):

@@ -107,6 +107,10 @@ class Property(object):
                                                       self.custom_def,
                                                       self.name,
                                                       self.key_schema)
+            # a simple datatype's own constraints, and those of the types its value type comes from
+            for datatype in self.entity.datatype.simple_types():
+                for constraint in Schema(self.name, datatype.defs, self.type).constraints:
+                    constraint.validate(value)
             self._validate_constraints(value)
         return value
 

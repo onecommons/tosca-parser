@@ -235,6 +235,41 @@ class DataTypeTest(TestCase):
                           DataTypeTest.custom_type_def)
         self.assertIsNotNone(data.validate())
 
+    def test_simple_datatype_takes_value_type_and_constraints_from_its_types(self):
+        custom = yamlparser.simple_parse("""
+        Port:
+          type: integer
+          constraints:
+            - in_range: [1, 65535]
+        HighPort:
+          derived_from: Port
+          constraints:
+            - greater_than: 1024
+        Alias:
+          type: Port
+        Small:
+          derived_from: integer
+          constraints:
+            - less_than: 10
+        """)
+        for name in ('Port', 'HighPort', 'Alias', 'Small'):
+            self.assertEqual('integer', DataType(name, custom).value_type)
+        self.assertEqual(['HighPort', 'Port'],
+                         [t.type for t in DataType('HighPort', custom).simple_types()])
+        self.assertIsNone(DataType('tosca.datatypes.Root', custom).value_type)
+
+        for name, value in (('HighPort', 2000), ('Alias', 80), ('Small', 5)):
+            self.assertEqual(value, DataEntity(name, value, custom).validate())
+        for name, value, error in (
+            ('HighPort', 80, 'must be greater than "1024"'),
+            ('HighPort', 70000, 'out of range'),
+            ('Alias', 0, 'out of range'),
+            ('Small', 50, 'must be less than "10"'),
+            ('HighPort', 'x', 'is not an integer'),
+        ):
+            err = self.assertRaises(Exception, DataEntity(name, value, custom).validate)
+            self.assertIn(error, str(err))
+
     def test_custom_datatype_with_parent(self):
         value_snippet = '''
         name: Mike
