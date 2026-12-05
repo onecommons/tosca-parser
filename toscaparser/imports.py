@@ -461,10 +461,30 @@ class ImportsLoader(object):
                         ExceptionCollector.appendException(ImportError(msg))
                         return None
                     # so join with the current location of import
+                    base = self._declaring_base(import_uri_def, base, path)
         path, ctx = self.resolver.resolve_url(self, base, path, repository_name)
         if path is None:
             return None
         return base, path, fragment, ctx
+
+    @staticmethod
+    def _declaring_base(import_uri_def, doc_base, path):
+        """The directory of the file that declared the import if ``path`` is only found there.
+
+        A template merged from files in different directories has one base, so an
+        import from one of the other files is only found relative to its own file.
+        """
+        entry_base = getattr(import_uri_def, "base_dir", None)
+        if (
+            entry_base
+            and entry_base != doc_base
+            and not is_url(doc_base)
+            and not is_url(entry_base)
+            and not os.path.exists(os.path.join(doc_base, path))
+            and os.path.exists(os.path.join(entry_base, path))
+        ):
+            return entry_base
+        return doc_base
 
     def _resolve_import_template(self, import_name, import_uri_def):
         if isinstance(import_uri_def, dict):
