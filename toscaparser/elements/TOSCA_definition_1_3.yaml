@@ -860,7 +860,7 @@ data_types:
           type: string
 
   tosca.datatypes.network.PortDef:
-    type: integer
+    derived_from: integer
     constraints:
       - in_range: [1, 65535]
 
@@ -913,10 +913,10 @@ data_types:
         required: false
 
   tosca.datatypes.json:
-    type: string
+    derived_from: string
 
   tosca.datatypes.xml:
-    type: string
+    derived_from: string
 
   tosca.datatypes.TimeInterval:
     derived_from: tosca.datatypes.Root

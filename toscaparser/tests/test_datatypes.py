@@ -14,6 +14,7 @@ from unittest import skip
 from toscaparser.common import exception
 from toscaparser.dataentity import DataEntity
 from toscaparser.elements.datatype import DataType
+from toscaparser.elements.statefulentitytype import StatefulEntityType
 from toscaparser.parameters import Input
 from toscaparser.tests.base import TestCase
 from toscaparser.tests import utils
@@ -205,6 +206,36 @@ class DataTypeTest(TestCase):
         self.assertEqual(_('The value "336000" of property "db_port" is out of '
                            'range "(min:1, max:65535)".'),
                          err.__str__())
+
+    def test_a_datatype_derived_from_a_simple_type_has_no_parent_type(self):
+        """TOSCA derives a value datatype from a simple type with derived_from."""
+        port = DataType('tosca.datatypes.network.PortDef')
+        self.assertEqual('integer', port.value_type)
+        self.assertIsNone(port.parent_type)
+        self.assertEqual([], list(port.parent_types()))
+        self.assertTrue(port.is_derived_from('tosca.datatypes.network.PortDef'))
+        custom = yamlparser.simple_parse('''
+        Port:
+          derived_from: integer
+          constraints:
+            - in_range: [1, 65535]
+        HighPort:
+          derived_from: Port
+          constraints:
+            - greater_than: 1024
+        ''')
+        high = DataType('HighPort', custom)
+        self.assertEqual('integer', high.value_type)
+        self.assertEqual(['Port'], [p.type for p in high.parent_types()])
+        self.assertTrue(high.is_derived_from('Port'))
+        self.assertEqual([], list(DataType('Port', custom).parent_types()))
+        # as a converter sees any type
+        generic = StatefulEntityType('Port', DataType.DATATYPE_NETWORK_PREFIX, custom)
+        self.assertEqual([], list(generic.parent_types()))
+        value = DataEntity('HighPort', 2000, custom, 'port')
+        self.assertEqual(2000, value.validate())
+        self.assertRaises(exception.ValidationError,
+                          DataEntity('HighPort', 80, custom, 'port').validate)
 
     def test_built_in_nested_datatype_range_portdef(self):
         tpl_snippet = '''

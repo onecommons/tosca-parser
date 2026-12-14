@@ -25,6 +25,16 @@ from toscaparser.elements.interfaces import INSTALL,  INSTALL_SHORTNAME
 from toscaparser.elements.interfaces import merge_interfacedefs
 
 
+def _is_simple_type(name):
+    """Whether ``name`` is a simple TOSCA type, such as ``integer``.
+
+    A data type derived from one has no parent type definition. PortDef and
+    PortSpec are property types too, but they have definitions."""
+    from toscaparser.elements.constraints import Schema
+
+    return name in Schema.PROPERTY_TYPES and not name.endswith(("PortDef", "PortSpec"))
+
+
 class StatefulEntityType(EntityType):
     '''Class representing TOSCA states.'''
 
@@ -140,6 +150,8 @@ class StatefulEntityType(EntityType):
         parents = self.entity_value(self.defs, 'derived_from')
         if isinstance(parents, (list, tuple)):  # multiple inheritance
             for pnode in parents:
+                if _is_simple_type(pnode):
+                    continue
                 if self.__class__ is StatefulEntityType:
                     #  prefix is only used to expand "tosca:Type"
                     yield self.__class__(pnode, self.NODE_PREFIX, self.custom_def)
@@ -166,7 +178,7 @@ class StatefulEntityType(EntityType):
     @property
     def parent_type(self):
         prel = self.derived_from(self.defs)
-        if prel:
+        if prel and not _is_simple_type(prel):
             # prefix is only used to expand "tosca:Type"
             return StatefulEntityType(prel, self.NODE_PREFIX, custom_def=self.custom_def)
         return None

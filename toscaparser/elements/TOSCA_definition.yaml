@@ -833,8 +833,7 @@ data_types:
           type: string
 
   tosca.datatypes.network.PortDef:
-    derived_from: tosca.datatypes.Root
-    type: integer
+    derived_from: integer
     constraints:
       - in_range: [ 1, 65535 ]
 
@@ -887,12 +886,10 @@ data_types:
         required: false
 
   tosca.datatypes.json:
-    derived_from: tosca.datatypes.Root
-    type: string
+    derived_from: string
 
   tosca.datatypes.xml:
-    derived_from: tosca.datatypes.Root
-    type: string
+    derived_from: string
 
 ##########################################################################
  # Artifact Type.

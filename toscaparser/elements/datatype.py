@@ -12,7 +12,7 @@
 
 
 from toscaparser.common.exception import ExceptionCollector, ValidationError
-from toscaparser.elements.statefulentitytype import StatefulEntityType
+from toscaparser.elements.statefulentitytype import StatefulEntityType, _is_simple_type
 
 
 class DataType(StatefulEntityType):
@@ -32,7 +32,7 @@ class DataType(StatefulEntityType):
     def parent_type(self):
         '''Return a datatype this datatype is derived from.'''
         ptype = self.derived_from(self.defs)
-        if ptype:
+        if ptype and not _is_simple_type(ptype):
             return DataType(ptype, self.custom_def)
         return None
 
