@@ -148,6 +148,10 @@ class ImportResolver:
 
 
 class ImportsLoader(object):
+    # the directory a converted module's yaml is written to, beside its source:
+    # its imports resolve against the source's directory
+    converted_dir = "__pycache__"
+
     IMPORTS_SECTION = (FILE, REPOSITORY, NAMESPACE_URI, NAMESPACE_PREFIX, WHEN) = (
         "file",
         "repository",
@@ -164,8 +168,11 @@ class ImportsLoader(object):
         repositories=None,
         resolver=None,
         repository_root=None,
+        file="",
     ):
         self.importslist = importslist
+        # the importing file's path relative to repository_root
+        self.file = file
         self.custom_defs = (
             Namespace({}, None, repositories=repositories)
             if namespace is None
@@ -246,6 +253,8 @@ class ImportsLoader(object):
             full_file_name = os.path.normpath(full_file_name)
 
         root = repository_url_or_doc_base if repository_name else self.repository_root
+        if not repository_name:
+            file_name = self._relative_to_root(file_name)
         declared_namespace_id = imported_tpl and imported_tpl.get("namespace") or None
         if not declared_namespace_id and self.custom_defs.shared_namespace:
             # if current namespace is global use that one
@@ -296,6 +305,7 @@ class ImportsLoader(object):
                     self.repositories,
                     self.resolver,
                     root,
+                    _source["file"],
                 )
                 imports_loader.resolver.load_imports(imports_loader, imports)
                 self.nested_tosca_tpls.update(imports_loader.nested_tosca_tpls)
@@ -304,6 +314,25 @@ class ImportsLoader(object):
             local_types = self._update_custom_def(imported_tpl, imported_types, True)
             imported_types.update(local_types)
         return imported_types, namespace_prefix
+
+    def _relative_to_root(self, file_name):
+        """``file_name``, relative to the importing file, made relative to the root."""
+        importer = self.file.partition("#")[0] if self.file else ""
+        if not importer or not file_name:
+            return file_name
+        if any(is_url(p) or os.path.isabs(p) for p in (importer, file_name)):
+            return file_name
+        importer_dir = os.path.dirname(os.path.normpath(importer))
+        # a module converted to "__pycache__/b.yaml" resolves its imports
+        # against the directory of b.py (the convention tosca.python_path_for uses)
+        if os.path.basename(importer_dir) == self.converted_dir:
+            importer_dir = os.path.dirname(importer_dir)
+        if not importer_dir:
+            return file_name
+        relpath = os.path.normpath(os.path.join(importer_dir, file_name))
+        if relpath.startswith(".."):
+            return file_name
+        return relpath
 
     def get_source(self, root_path, path, repository_name, file_name, namespace_uri):
         # return enough metadata so we can reconstruct an imports declaration for this namespace
